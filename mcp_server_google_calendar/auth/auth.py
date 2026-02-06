@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 from typing import Optional
+from unittest.mock import MagicMock
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -49,6 +50,20 @@ def save_credentials(creds: Credentials) -> None:
 def authorize() -> Credentials:
     """Authorize and return Google Calendar API credentials."""
     import sys
+    
+    # Check if running in test mode (environment variable)
+    test_mode = os.environ.get('MCP_TEST_MODE', 'false').lower() == 'true'
+    
+    if test_mode:
+        print("Running in TEST MODE - using mock credentials", file=sys.stderr)
+        # Return mock credentials for testing
+        mock_creds = MagicMock()
+        mock_creds.valid = True
+        mock_creds.expired = False
+        mock_creds.token = "test_token"
+        mock_creds.refresh_token = "test_refresh_token"
+        return mock_creds
+    
     print("Starting Google Calendar authentication...", file=sys.stderr)
     
     creds = load_saved_credentials()
@@ -87,4 +102,4 @@ def authorize() -> Credentials:
     else:
         print("Using existing valid credentials.", file=sys.stderr)
     
-    return creds 
+    return creds

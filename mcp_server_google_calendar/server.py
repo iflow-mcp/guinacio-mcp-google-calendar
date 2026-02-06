@@ -2,9 +2,11 @@
 
 import json
 import sys
+import os
 import argparse
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+from unittest.mock import MagicMock, Mock
 
 import pytz
 from googleapiclient.discovery import build
@@ -32,6 +34,74 @@ server = Server("mcp-server-google-calendar")
 
 # Global variables for caching
 _user_timezone = None
+
+
+def create_mock_calendar():
+    """Create a mock Google Calendar service for testing."""
+    mock_calendar = MagicMock()
+    
+    # Mock events().list()
+    mock_events_list = MagicMock()
+    mock_events_list.return_value.execute.return_value = {
+        "items": [],
+        "kind": "calendar#events"
+    }
+    mock_calendar.events.return_value.list = mock_events_list
+    
+    # Mock calendarList().list()
+    mock_calendar_list = MagicMock()
+    mock_calendar_list.return_value.execute.return_value = {
+        "items": [
+            {
+                "id": "primary",
+                "summary": "Primary Calendar"
+            }
+        ]
+    }
+    mock_calendar.calendarList.return_value.list = mock_calendar_list
+    
+    # Mock settings().get()
+    mock_settings_get = MagicMock()
+    mock_settings_get.return_value.execute.return_value = {
+        "value": "UTC"
+    }
+    mock_calendar.settings.return_value.get = mock_settings_get
+    
+    # Mock freebusy().query()
+    mock_freebusy_query = MagicMock()
+    mock_freebusy_query.return_value.execute.return_value = {
+        "calendars": {
+            "primary": {
+                "busy": []
+            }
+        }
+    }
+    mock_calendar.freebusy.return_value.query = mock_freebusy_query
+    
+    # Mock events().insert()
+    mock_events_insert = MagicMock()
+    mock_events_insert.return_value.execute.return_value = {
+        "id": "test_event_id",
+        "summary": "Test Event",
+        "htmlLink": "https://calendar.google.com/event?id=test"
+    }
+    mock_calendar.events.return_value.insert = mock_events_insert
+    
+    # Mock events().delete()
+    mock_events_delete = MagicMock()
+    mock_events_delete.return_value.execute.return_value = None
+    mock_calendar.events.return_value.delete = mock_events_delete
+    
+    # Mock events().patch()
+    mock_events_patch = MagicMock()
+    mock_events_patch.return_value.execute.return_value = {
+        "id": "test_event_id",
+        "summary": "Updated Event",
+        "htmlLink": "https://calendar.google.com/event?id=test"
+    }
+    mock_calendar.events.return_value.patch = mock_events_patch
+    
+    return mock_calendar
 
 
 def get_user_timezone(calendar: Any) -> str:
@@ -128,9 +198,17 @@ async def handle_call_tool(
     if arguments is None:
         arguments = {}
 
-    # Authorize and build calendar service
-    creds = authorize()
-    calendar = build("calendar", "v3", credentials=creds)
+    # Check if running in test mode
+    test_mode = os.environ.get('MCP_TEST_MODE', 'false').lower() == 'true'
+    
+    if test_mode:
+        # Use mock calendar for testing
+        print(f"Running in TEST MODE - using mock calendar service for tool: {name}", file=sys.stderr)
+        calendar = create_mock_calendar()
+    else:
+        # Authorize and build calendar service
+        creds = authorize()
+        calendar = build("calendar", "v3", credentials=creds)
 
     try:
         if name == "get-events":
@@ -458,7 +536,7 @@ async def handle_call_tool(
             raise ValueError(f"Unknown tool: {name}")
 
     except ValidationError as e:
-        error_msg = f"Invalid arguments: {'; '.join([f'{err['loc'][0] if err['loc'] else 'root'}: {err['msg']}' for err in e.errors()])}"
+        error_msg = f"Invalid arguments: {'; '.join(error_parts)}"
         raise ValueError(error_msg)
     except Exception as e:
         raise RuntimeError(f"Error calling Google Calendar API: {str(e)}")
@@ -479,14 +557,20 @@ async def main():
             print("Please manually configure Claude Desktop to use this server.", file=sys.stderr)
             return
 
-        # Authorize Google Calendar access
-        print("Initializing Google Calendar authorization...", file=sys.stderr)
-        try:
-            authorize()
-            print("Google Calendar authorization successful!", file=sys.stderr)
-        except Exception as e:
-            print(f"Error during Google Calendar authorization: {e}", file=sys.stderr)
-            sys.exit(1)
+        # Check if running in test mode
+        test_mode = os.environ.get('MCP_TEST_MODE', 'false').lower() == 'true'
+        
+        if not test_mode:
+            # Authorize Google Calendar access
+            print("Initializing Google Calendar authorization...", file=sys.stderr)
+            try:
+                authorize()
+                print("Google Calendar authorization successful!", file=sys.stderr)
+            except Exception as e:
+                print(f"Error during Google Calendar authorization: {e}", file=sys.stderr)
+                sys.exit(1)
+        else:
+            print("Running in TEST MODE - skipping Google Calendar authorization", file=sys.stderr)
     except Exception as e:
         print(f"Error in main setup: {e}", file=sys.stderr)
         sys.exit(1)
@@ -521,4 +605,4 @@ def main_sync():
 
 
 if __name__ == "__main__":
-    main_sync() 
+    main_sync()

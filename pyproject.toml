@@ -3,12 +3,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-server-google-calendar"
+name = "iflow-mcp_guinacio-mcp-server-google-calendar"
 version = "0.1.0"
 description = "MCP Server for Google Calendar integration"
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 authors = [
     { name = "guinacio" }
 ]
@@ -36,8 +36,10 @@ dev = [
 ]
 
 [project.scripts]
-mcp-server-google-calendar = "mcp_server_google_calendar.server:main_sync"
-mcp-server-google-calendar-sse = "mcp_server_google_calendar.server_sse:main_sse"
+iflow-mcp_guinacio-mcp-server-google-calendar = "mcp_server_google_calendar.server:main_sync"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mcp_server_google_calendar"]
 
 [tool.black]
 line-length = 88
@@ -51,4 +53,4 @@ line_length = 88
 python_version = "3.8"
 warn_return_any = true
 warn_unused_configs = true
-disallow_untyped_defs = true 
+disallow_untyped_defs = true
